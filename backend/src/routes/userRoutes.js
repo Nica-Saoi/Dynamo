@@ -1,41 +1,21 @@
 const express = require("express");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 const {
-    client
-} = require("../config/database");
-
-const {
-    requireAuth
-} = require("../middleware/authMiddleware");
+    getUserPapers,
+    getUserArtifacts
+} = require("../services/userService");
 
 const router = express.Router();
 
 // Protect all routes in this file
 router.use(requireAuth);
 
-// Retrieve the current user's profile
-router.get("/me", (req, res) => {
-
-    res.json({
-        user: req.user
-    });
-});
-
-// Retrieve papers uploaded by the current user
+// Retrieve the user's papers uploaded by the current user
 router.get("/me/papers", async (req, res, next) => {
-
     try {
-
-        const result = await client.execute(
-            `SELECT * FROM papers_by_user
-             WHERE user_id = ?`,
-            [req.user.user_id],
-            { prepare: true }
-        );
-
-        res.json({
-            papers: result.rows
-        });
+        const papers = await getUserPapers(req.user.user_id);
+        res.json({ papers });
 
     } catch (error) {
         next(error);
@@ -47,20 +27,14 @@ router.get("/me/artifacts", async (req, res, next) => {
 
     try {
 
-        const result = await client.execute(
-            `SELECT * FROM artifacts_by_user
-             WHERE user_id = ?`,
-            [req.user.user_id],
-            { prepare: true }
-        );
+        const artifacts = await getUserArtifacts(req.user.user_id);
 
-        res.json({
-            artifacts: result.rows
-        });
+        res.json({ artifacts });
 
     } catch (error) {
         next(error);
     }
 });
+
 
 module.exports = router;

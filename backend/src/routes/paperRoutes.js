@@ -1,6 +1,7 @@
 const express = require("express");
 const cassandra = require("cassandra-driver");
 const { client } = require("../config/database");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -47,7 +48,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // GET /api/papers/:id/files
-router.get("/:id/files", async (req, res) => {
+router.get("/:id/files",requireAuth, async (req, res) => {
     let paperId;
 
     try {
