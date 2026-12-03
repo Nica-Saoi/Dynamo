@@ -50,13 +50,18 @@ export async function getPaperFiles(paperId) {
     return handleResponse(response)
 }
 
-// Retrieve files uploaded by the current user
-export async function getUserFiles() {
-
-    const response = await fetch('/api/users/me/files', {
-        method: 'GET',
-        credentials: 'include'
+export async function searchResearch(query, type = 'all') {
+    const params = new URLSearchParams({
+        q: query,
+        type
     })
+
+    const response = await fetch(
+        `/api/search?${params.toString()}`,
+        {
+            credentials: 'include'
+        }
+    )
 
     return handleResponse(response)
 }
