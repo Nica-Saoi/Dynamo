@@ -48,7 +48,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // GET /api/papers/:id/files
-router.get("/:id/files",requireAuth, async (req, res) => {
+router.get("/:id/files", async (req, res) => {
     let paperId;
 
     try {
@@ -61,14 +61,30 @@ router.get("/:id/files",requireAuth, async (req, res) => {
 
     try {
         const result = await client.execute(
-            `SELECT file_id, file_role
+            `SELECT file_id, 
+                file_role,
+                original_filename,
+                content_type,
+                file_size,
+                uploaded_at
              FROM files_by_paper
              WHERE paper_id = ?`,
             [paperId],
             { prepare: true }
         );
 
-        return res.json(result.rows);
+        return res.json(
+            result.rows.map(file => ({
+                file_id: file.file_id.toString(),
+                file_role: file.file_role,
+                original_filename: file.original_filename,
+                content_type: file.content_type,
+                file_size: file.file_size == null
+                    ? null
+                    : Number(file.file_size.toString()),
+                uploaded_at: file.uploaded_at
+            }))
+        );
     } catch (error) {
         console.error(error);
         return res.status(500).json({
@@ -77,8 +93,109 @@ router.get("/:id/files",requireAuth, async (req, res) => {
     }
 });
 
+// POST /api/papers
+router.post("/", requireAuth, async (req, res, next) => {
+    try {
+        const {
+            title,
+            abstract,
+            doi
+        } = req.body ?? {};
+
+        if (
+            typeof title !== "string" ||
+            !title.trim()
+        ) {
+            return res.status(400).json({
+                error: "Paper title is required"
+            });
+        }
+
+        const paperId = cassandra.types.Uuid.random();
+        const userId = req.user.user_id;
+        const uploadedAt = new Date();
+
+        const paperTitle = title.trim();
+        const normalizedTitle = paperTitle.toLowerCase();
+
+        const queries = [
+            {
+                query: `
+                    INSERT INTO papers_by_id (
+                        paper_id,
+                        title,
+                        abstract,
+                        doi,
+                        uploaded_by,
+                        uploaded_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?)
+                `,
+                params: [
+                    paperId,
+                    paperTitle,
+                    abstract ?? null,
+                    doi ?? null,
+                    userId,
+                    uploadedAt
+                ]
+            },
+            {
+                query: `
+                    INSERT INTO papers_by_title (
+                        title_normalized,
+                        paper_id,
+                        title,
+                        abstract,
+                        doi
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                `,
+                params: [
+                    normalizedTitle,
+                    paperId,
+                    paperTitle,
+                    abstract ?? null,
+                    doi ?? null
+                ]
+            },
+            {
+                query: `
+                    INSERT INTO papers_by_user (
+                        user_id,
+                        paper_id,
+                        title,
+                        uploaded_at
+                    )
+                    VALUES (?, ?, ?, ?)
+                `,
+                params: [
+                    userId,
+                    paperId,
+                    paperTitle,
+                    uploadedAt
+                ]
+            }
+        ];
+
+        await client.batch(queries, {
+            prepare: true,
+            logged: true
+        });
+
+        return res.status(201).json({
+            message: "Research paper created",
+            paper_id: paperId.toString(),
+            title: paperTitle
+        });
+
+    } catch (error) {
+        next(error);
+    }
+});
+
 // POST /api/papers/:id/files
-router.post("/:id/files", async (req, res) => {
+router.post("/:id/files", requireAuth, async (req, res) => {
     let paperId;
     let fileId;
 
@@ -116,7 +233,7 @@ router.post("/:id/files", async (req, res) => {
         );
 
         const fileResult = await client.execute(
-            "SELECT file_id, uploaded_by FROM files_by_id WHERE file_id = ?",
+            "SELECT file_id, uploaded_by, original_filename, content_type, file_size, uploaded_at FROM files_by_id WHERE file_id = ?",
             [fileId],
             { prepare: true }
         );
@@ -140,10 +257,17 @@ router.post("/:id/files", async (req, res) => {
         }
 
         await client.execute(
-            `INSERT INTO files_by_paper
-             (paper_id, file_id, file_role)
-             VALUES (?, ?, ?)`,
-            [paperId, fileId, fileRole],
+            `INSERT INTO files_by_paper (
+                paper_id, 
+                file_id, 
+                file_role,
+                original_filename,
+                content_type,
+                file_size,
+                uploaded_at
+            )
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [paperId, fileId, fileRole, file.original_filename, file.content_type, file.file_size, file.uploaded_at],
             { prepare: true }
         );
 
@@ -153,7 +277,7 @@ router.post("/:id/files", async (req, res) => {
 
     } catch (error) {
         console.error(error);
-        
+
         return res.status(500).json({
             error: "Unable to associate file"
         });

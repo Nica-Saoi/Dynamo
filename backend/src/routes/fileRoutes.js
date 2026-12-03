@@ -28,7 +28,7 @@ async function calculateChecksum(filePath) {
     
 }
 
-// POST /api/files
+// POST /api/papers/:paperId/files
 router.post("/", requireAuth, (req, res) => {
     upload.single("file")(req, res, async (error) => {
         if (error) {
@@ -64,59 +64,34 @@ router.post("/", requireAuth, (req, res) => {
             const uploadedAt = new Date();
             const userId = req.user.user_id;
 
-            const queries = [
-                {
-                    query: `
-                        INSERT INTO files_by_id (
-                            file_id,
-                            original_filename,
-                            storage_key,
-                            content_type,
-                            file_size,
-                            checksum_sha256,
-                            uploaded_at,
-                            uploaded_by
-                        )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    `,
-                    params: [
-                        fileId,
-                        req.file.originalname,
-                        req.file.filename,
-                        req.file.mimetype,
-                        req.file.size,
-                        checksum,
-                        uploadedAt,
-                        userId
-                    ]
-                },
-                {
-                    query: `
-                        INSERT INTO files_by_user (
-                            user_id,
-                            file_id,
-                            original_filename,
-                            content_type,
-                            file_size,
-                            uploaded_at
-                        )
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    `,
-                    params: [
-                        userId,
-                        fileId,
-                        req.file.originalname,
-                        req.file.mimetype,
-                        req.file.size,
-                        uploadedAt
-                    ]
-                }
-            ];
+            const query = `
+                INSERT INTO files_by_id (
+                    file_id,
+                    original_filename,
+                    storage_key,
+                    content_type,
+                    file_size,
+                    checksum_sha256,
+                    uploaded_at,
+                    uploaded_by
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `;
 
-            await client.batch(queries, {
-                prepare: true,
-                logged: true
-            });
+            await client.execute(
+                query,
+                [
+                    fileId,
+                    req.file.originalname,
+                    req.file.filename,
+                    req.file.mimetype,
+                    req.file.size,
+                    checksum,
+                    uploadedAt,
+                    userId
+                ],
+                { prepare: true }
+            );
 
             return res.status(201).json({
                 message: "File uploaded successfully",
@@ -138,7 +113,7 @@ router.post("/", requireAuth, (req, res) => {
     });
 });
 
-// GET /api/files/:id
+// GET /api//files/:id
 router.get("/:id", async (req, res) => {
     let fileId;
 

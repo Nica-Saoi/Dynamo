@@ -1,6 +1,7 @@
 const express = require("express");
 const cassandra = require("cassandra-driver");
 const { client } = require("../config/database");
+const { requireAuth } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 

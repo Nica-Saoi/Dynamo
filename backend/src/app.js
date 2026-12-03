@@ -7,7 +7,7 @@ require("dotenv").config();
 const authorRoutes = require("./routes/authorRoutes");
 const paperRoutes = require("./routes/paperRoutes");
 const fileRoutes = require("./routes/fileRoutes");
-
+const searchRoutes = require("./routes/searchRoutes");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 
@@ -64,12 +64,11 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// Existing routes
+//routes
 app.use("/api/authors", authorRoutes);
 app.use("/api/papers", paperRoutes);
 app.use("/api/files", fileRoutes);
-
-// New routes
+app.use("/api/search", searchRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 
