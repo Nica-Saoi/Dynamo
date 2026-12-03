@@ -30,6 +30,15 @@ function createError(message, status) {
     return error;
 }
 
+async function releaseEmailReservation(email, userId) {
+    await client.execute(
+        `DELETE FROM users_by_email
+         WHERE email = ? IF user_id = ?`,
+        [email, userId],
+        { prepare: true }
+    );
+}
+
 // Register a new user
 async function registerUser(username, email, password) {
 
@@ -97,14 +106,12 @@ async function registerUser(username, email, password) {
 
     if (!usernameResult.wasApplied()) {
 
-        await client.execute(
-            `DELETE FROM users_by_email
-             WHERE email = ? IF user_id = ?`,
-            [email, userId],
-            { prepare: true }
-        );
+        await releaseEmailReservation(email, userId);
 
-        throw createError("Username is already taken", 409);
+        throw createError(
+            "Username is already taken", 
+            409
+        );
     }
 
     // Create the user and associated author profile
@@ -163,10 +170,23 @@ async function registerUser(username, email, password) {
         }
     ];
 
-    await client.batch(queries, {
-        prepare: true,
-        logged: true
-    });
+    try {
+        await client.batch(queries, {
+            prepare: true,
+            logged: true
+        });
+
+    } catch (error) {
+        console.error("Registration batch failed"), {
+            user_id: userId.toString(),
+            error
+        };
+
+        throw createError(
+            "Account creation could not be confirmed",
+            503
+        );
+    }
 
     return publicUser({
         user_id: userId,

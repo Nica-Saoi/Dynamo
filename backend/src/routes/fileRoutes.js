@@ -61,35 +61,62 @@ router.post("/", requireAuth, (req, res) => {
             );
 
             const checksum = await calculateChecksum(req.file.path);
+            const uploadedAt = new Date();
+            const userId = req.user.user_id;
 
-            const query = `
-                INSERT INTO files_by_id (
-                    file_id,
-                    original_filename,
-                    storage_key,
-                    content_type,
-                    file_size,
-                    checksum_sha256,
-                    uploaded_at,
-                    uploaded_by
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            `;
+            const queries = [
+                {
+                    query: `
+                        INSERT INTO files_by_id (
+                            file_id,
+                            original_filename,
+                            storage_key,
+                            content_type,
+                            file_size,
+                            checksum_sha256,
+                            uploaded_at,
+                            uploaded_by
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    `,
+                    params: [
+                        fileId,
+                        req.file.originalname,
+                        req.file.filename,
+                        req.file.mimetype,
+                        req.file.size,
+                        checksum,
+                        uploadedAt,
+                        userId
+                    ]
+                },
+                {
+                    query: `
+                        INSERT INTO files_by_user (
+                            user_id,
+                            file_id,
+                            original_filename,
+                            content_type,
+                            file_size,
+                            uploaded_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    `,
+                    params: [
+                        userId,
+                        fileId,
+                        req.file.originalname,
+                        req.file.mimetype,
+                        req.file.size,
+                        uploadedAt
+                    ]
+                }
+            ];
 
-            await client.execute(
-                query,
-                [
-                    fileId,
-                    req.file.originalname,
-                    req.file.filename,
-                    req.file.mimetype,
-                    req.file.size,
-                    checksum,
-                    new Date(),
-                    req.user.user_id
-                ],
-                { prepare: true }
-            );
+            await client.batch(queries, {
+                prepare: true,
+                logged: true
+            });
 
             return res.status(201).json({
                 message: "File uploaded successfully",

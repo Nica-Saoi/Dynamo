@@ -83,7 +83,9 @@ router.post("/:id/files", async (req, res) => {
     let fileId;
 
     try {
-        paperId = cassandra.types.Uuid.fromString(req.params.id);
+        paperId = cassandra.types.Uuid.fromString(
+            req.params.id
+        );
         fileId = cassandra.types.Uuid.fromString(
             req.body.file_id
         );
@@ -108,13 +110,13 @@ router.post("/:id/files", async (req, res) => {
 
     try {
         const paperResult = await client.execute(
-            "SELECT paper_id FROM papers_by_id WHERE paper_id = ?",
+            "SELECT paper_id, uploaded_by FROM papers_by_id WHERE paper_id = ?",
             [paperId],
             { prepare: true }
         );
 
         const fileResult = await client.execute(
-            "SELECT file_id FROM files_by_id WHERE file_id = ?",
+            "SELECT file_id, uploaded_by FROM files_by_id WHERE file_id = ?",
             [fileId],
             { prepare: true }
         );
@@ -122,6 +124,18 @@ router.post("/:id/files", async (req, res) => {
         if (!paperResult.rowLength || !fileResult.rowLength) {
             return res.status(404).json({
                 error: "Paper or file not found"
+            });
+        }
+
+        const userId = req.user.user_id.toString();
+
+        const paper = paperResult.first();
+        const file = fileResult.first();
+
+        //Verify ownership of the paper and file
+        if (paper.uploaded_by?.toString() !== userId || file.uploaded_by?.toString() !== userId) {
+            return res.status(403).json({
+                error: "You do not own this paper or file"
             });
         }
 
@@ -136,8 +150,10 @@ router.post("/:id/files", async (req, res) => {
         return res.status(201).json({
             message: "File associated with paper"
         });
+
     } catch (error) {
         console.error(error);
+        
         return res.status(500).json({
             error: "Unable to associate file"
         });

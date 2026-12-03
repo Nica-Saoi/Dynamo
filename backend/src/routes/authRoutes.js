@@ -35,7 +35,7 @@ router.post("/register", authLimiter, async (req, res, next) => {
 
     try {
 
-        const { username, email, password } = req.body;
+        const { username, email, password } = req.body ?? {};
 
         const user = await registerUser(
             username,
@@ -58,7 +58,7 @@ router.post("/login", authLimiter, async (req, res, next) => {
 
     try {
 
-        const { email, password } = req.body;
+        const { email, password } = req.body ?? {};
 
         const user = await loginUser(email, password);
 

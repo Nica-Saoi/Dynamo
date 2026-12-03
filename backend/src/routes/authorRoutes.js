@@ -46,7 +46,7 @@ router.get("/:id", async (req, res) => {
 
 // POST /api/authors
 // Create an author without requiring a user account
-router.post("/", async (req, res) => {
+router.post("/", requireAuth, async (req, res) => {
     try {
         const { author_name, affiliation, orcid, biography } =
             req.body;
@@ -61,30 +61,54 @@ router.post("/", async (req, res) => {
         }
 
         const authorId = cassandra.types.Uuid.random();
+        const authorName = author_name.trim();
+        const normalizedName = authorName.toLowerCase();
 
-        const query = `
-            INSERT INTO authors_by_id
-            (author_id, author_name, affiliation, orcid, biography)
-            VALUES (?, ?, ?, ?, ?)
-        `;
+        const queries = [
+            {
+                query: `
+                    INSERT INTO authors_by_id
+                    (author_id, author_name, affiliation, orcid, biography)
+                    VALUES (?, ?, ?, ?, ?)
+                `,
+                params: [
+                    authorId,
+                    authorName,
+                    affiliation ?? null,
+                    orcid ?? null,
+                    biography ?? null
+                ]
+            },
+            {
+                query: `
+                    INSERT INTO authors_by_name(
+                    author_name_normalized, 
+                    author_id,
+                    author_name,
+                    affiliation,
+                    orcid
+                )
+                VALUES (?, ?, ?, ?, ?)
+                `,
+                params: [
+                    normalizedName,
+                    authorId,
+                    authorName,
+                    affiliation ?? null,
+                    orcid ?? null
+                ]
+            }
+        ];
 
-        await client.execute(
-            query,
-            [
-                authorId,
-                author_name.trim(),
-                affiliation ?? null,
-                orcid ?? null,
-                biography ?? null
-            ],
-            { prepare: true }
-        );
+        await client.batch(queries, { 
+            prepare: true,
+            logged: true
+        });
 
         res.status(201).json({
             message: "Author created",
             author_id: authorId.toString()
         });
-
     } catch (error) {
         console.error(error);
         res.status(500).json({

@@ -36,11 +36,7 @@ const upload = multer({
 
     fileFilter: (req, file, cb) => {
         const allowedTypes = new Set([
-            "application/pdf",
-            "text/plain",
-            "text/csv",
-            "application/zip",
-            "application/json"
+            "application/pdf"
         ]);
 
         if (!allowedTypes.has(file.mimetype)) {
