@@ -54,6 +54,31 @@ export function AuthProvider({ children }) {
 
     }, []);
 
+    async function refreshAuth() {
+
+        try {
+
+            const response = await getCurrentUser()
+
+            setUser(response.user)
+            setAuthError("")
+
+            return response.user
+
+        } catch (error) {
+
+            if (error.status === 401) {
+                setUser(null)
+                setAuthError("")
+                return null
+            }
+
+            setAuthError(error.message)
+
+            throw error
+        }
+    }
+
     // Log in and update global user state
     async function login(email, password) {
 
@@ -81,7 +106,8 @@ export function AuthProvider({ children }) {
         authError,
         isAuthenticated: Boolean(user),
         login,
-        logout
+        logout,
+        refreshAuth
     };
 
     return (

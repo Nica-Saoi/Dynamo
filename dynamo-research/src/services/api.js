@@ -1,4 +1,29 @@
+async function handleResponse(response) {
+
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+
+        const error = new Error(
+            data?.error ||
+            `Request failed (${response.status})`
+        )
+
+        error.status = response.status
+
+        throw error
+    }
+
+    if (data === null) {
+        throw new Error('Invalid response from server')
+    }
+
+    return data
+}
+
+// Upload a research file
 export async function uploadFile(file) {
+
     const formData = new FormData()
 
     formData.append('file', file)
@@ -9,33 +34,34 @@ export async function uploadFile(file) {
         body: formData
     })
 
-    const data = await response.json()
-
-    if (!response.ok) {
-        const error = new Error(
-            data.error || 'Upload failed'
-        )
-
-        error.status = response.status
-
-        throw error
-    }
-
-    return data
+    return handleResponse(response)
 }
 
+// Retrieve files associated with a paper
 export async function getPaperFiles(paperId) {
-  const response = await fetch(
-    `/api/papers/${paperId}/files`
-  )
 
-  if (!response.ok) {
-    throw new Error('Failed to retrieve files')
-  }
+    const response = await fetch(
+        `/api/papers/${paperId}/files`,
+        {
+            credentials: 'include'
+        }
+    )
 
-  return response.json()
+    return handleResponse(response)
 }
 
+// Retrieve files uploaded by the current user
+export async function getUserFiles() {
+
+    const response = await fetch('/api/users/me/files', {
+        method: 'GET',
+        credentials: 'include'
+    })
+
+    return handleResponse(response)
+}
+
+// Authentication requests
 async function authRequest(endpoint, method, body) {
 
     const response = await fetch(`/api/auth/${endpoint}`, {
@@ -51,19 +77,7 @@ async function authRequest(endpoint, method, body) {
         } : {})
     })
 
-    const data = await response.json()
-
-    if (!response.ok) {
-        const error = new Error(
-            data.error || 'Request failed'
-        );
-
-        error.status = response.status;
-
-        throw error;
-    }
-
-    return data
+    return handleResponse(response)
 }
 
 export function registerUser(username, email, password) {
