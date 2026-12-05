@@ -111,3 +111,33 @@ export function getCurrentUser() {
 
     return authRequest('me', 'GET')
 }
+
+// Create a research paper
+export async function createPaper(paperData) {
+
+    const response = await fetch('/api/papers', {
+        method: 'POST',
+        credentials: 'include',
+
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify(paperData)
+    })
+
+    return handleResponse(response)
+}
+
+// Retrieve a research paper
+export async function getPaper(paperId) {
+
+    const response = await fetch(
+        `/api/papers/${paperId}`,
+        {
+            credentials: 'include'
+        }
+    )
+
+    return handleResponse(response)
+}
