@@ -2,8 +2,30 @@ const express = require("express");
 const cassandra = require("cassandra-driver");
 const { client } = require("../config/database");
 const { requireAuth } = require("../middleware/authMiddleware");
+const { paperService } = require("../services/paperService");
 
 const router = express.Router();
+
+// POST /api/papers
+router.post("/", requireAuth, async (req, res, next) => {
+
+    try {
+
+        const paper = await paperService.createPaper(
+            req.user.user_id,
+            req.body
+        );
+
+        return res.status(201).json({
+            message: "Research paper created successfully",
+            paper
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+});
 
 // GET /api/papers/:id
 router.get("/:id", async (req, res) => {
@@ -227,13 +249,23 @@ router.post("/:id/files", requireAuth, async (req, res) => {
 
     try {
         const paperResult = await client.execute(
-            "SELECT paper_id, uploaded_by FROM papers_by_id WHERE paper_id = ?",
+            `SELECT paper_id, 
+                uploaded_by 
+            FROM papers_by_id 
+            WHERE paper_id = ?`,
             [paperId],
             { prepare: true }
         );
 
         const fileResult = await client.execute(
-            "SELECT file_id, uploaded_by, original_filename, content_type, file_size, uploaded_at FROM files_by_id WHERE file_id = ?",
+            `SELECT file_id, 
+                uploaded_by, 
+                original_filename, 
+                content_type, 
+                file_size, 
+                uploaded_at 
+            FROM files_by_id 
+            WHERE file_id = ?`,
             [fileId],
             { prepare: true }
         );
@@ -267,7 +299,15 @@ router.post("/:id/files", requireAuth, async (req, res) => {
                 uploaded_at
             )
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [paperId, fileId, fileRole, file.original_filename, file.content_type, file.file_size, file.uploaded_at],
+            [
+                paperId, 
+                fileId, 
+                fileRole, 
+                file.original_filename, 
+                file.content_type, 
+                file.file_size, 
+                file.uploaded_at
+            ],
             { prepare: true }
         );
 
