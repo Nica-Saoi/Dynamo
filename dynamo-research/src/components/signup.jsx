@@ -32,12 +32,17 @@ function Register() {
     };
 
     return (
-        <>
-            <h2>Registration Form</h2>
+        <div className="authPage">
+            <header className="authHeader">
+                <h1>Dynamo Research</h1>
+            </header>
 
-            <form
-                className="form"
-                onSubmit={handleSubmit(onSubmit)}
+            <div className="authCard">
+                <h2>Create Your Account</h2>
+
+                <form
+                    className="form"
+                    onSubmit={handleSubmit(onSubmit)}
             >
                 <input
                     type="text"
@@ -117,8 +122,7 @@ function Register() {
                             : "Register"
                     }
                     disabled={isSubmitting}
-                    style={{ backgroundColor: "#a1eafb" }}
-                />
+                    />
             </form>
 
             <p>
@@ -127,7 +131,12 @@ function Register() {
                     here
                 </Link>
             </p>
-        </>
+        </div>
+
+        <div className="authVersion">
+            Version 1.1.7
+        </div>
+    </div>
     );
 }
 
