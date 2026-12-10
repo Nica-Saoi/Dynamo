@@ -74,7 +74,11 @@ function Register() {
                 <input
                     type="email"
                     {...register("email", {
-                        required: "Email is mandatory"
+                        required: "Email is mandatory",
+                        pattern: {
+                            value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                            message: "Please enter a valid email address"
+                        }
                     })}
                     placeholder="Email"
                     autoComplete="email"
